@@ -54,7 +54,9 @@ example through `@walletconnect/sign-client` with a `bch` namespace and
   Connect equivalent from the docs. Remove the old wallet code only after the
   new flow works.
 - Keep `@walletconnect/sign-client` installed when migrating WalletConnect:
-  the connector needs it as a peer dependency.
+  the connector needs it as a peer dependency. Read the accepted range with
+  `npm view @bchconnect/connector-walletconnect peerDependencies`, and
+  upgrade the installed version if it falls outside it.
 - BCH Connect does not restore sessions made by the old code, so people
   connect their wallet once more after the update. Tell the user.
 
@@ -100,7 +102,9 @@ exist. Do not guess package names or write a connector yourself. If a
 protocol the user wants has no package yet, say so and leave it out.
 
 - WalletConnect: `@bchconnect/connector-walletconnect`, which also needs its
-  peer dependency `@walletconnect/sign-client` at version 2.21.8 or later.
+  peer dependency `@walletconnect/sign-client`. Install a version within the
+  range that `npm view @bchconnect/connector-walletconnect peerDependencies`
+  shows.
 
 Pin exact versions (`--save-exact`, `-E`), because breaking changes can land
 in any release before 1.0.
