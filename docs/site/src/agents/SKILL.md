@@ -19,6 +19,22 @@ likely out of date. Prefer the current docs over memory:
 
 When the docs and this guide disagree, follow the docs.
 
+If the docs don't answer a question, read the source of the version the
+project has installed, in this order:
+
+1. The installed package: `node_modules/@bchconnect/<package>/dist/`. The
+   `.d.ts` files carry the full reference comments with examples, and the
+   `.js.map` files embed the original TypeScript source.
+2. The repository at that version's tag:
+   `https://github.com/BCH-Connect/bchconnect/tree/@bchconnect/<package>@<version>/packages/<package>`.
+   Read the version from the installed `package.json`. Do not read `main`:
+   it may describe APIs that the installed version does not have.
+
+Use the source to understand the public API, not to work around it. Never
+import from internal paths or copy internal code. If the source contradicts
+the docs, follow the source for that version and tell the user, because the
+docs are wrong.
+
 Work through the steps in order. Each step ends where the next begins.
 
 ## 1. Look before asking
@@ -153,7 +169,9 @@ Add a short "BCH Connect" section to the project's agent instructions file
 - the installed `@bchconnect/*` versions;
 - where the client lives;
 - a note to read https://bchconnect.dev/llms.txt and the `.md` docs pages
-  before changing wallet code, instead of relying on memory.
+  before changing wallet code, instead of relying on memory;
+- the source fallback: the installed `dist/` files, then the repository at
+  the tag for each installed version, never `main`.
 
 ## 9. Finish
 
