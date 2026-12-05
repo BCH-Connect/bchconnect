@@ -50,10 +50,33 @@ Find out as much as you can from the project itself:
 - **Package manager.** Use the one the lockfile shows (`pnpm-lock.yaml`,
   `yarn.lock`, `bun.lock`, `package-lock.json`). Never mix them.
 - **Existing wallet code.** If `@bchconnect/*` is already installed, extend
-  that setup; do not create a second client. If another wallet-connection
-  library is in use, stop and propose a migration plan before changing it.
+  that setup; do not create a second client. If the project already connects
+  Bitcoin Cash wallets another way, read "Existing integration" below. If
+  another wallet-connection library is in use, stop and propose a migration
+  plan before changing it.
 - **Secrets.** Never read, print or commit `.env` files or other secret files.
   You may add new variable names to an example file such as `.env.example`.
+
+### Existing integration
+
+The project may already connect Bitcoin Cash wallets without BCH Connect, for
+example through `@walletconnect/sign-client` with a `bch` namespace and
+`bch_*` methods, or through a CashConnect or WizardConnect library. Then:
+
+- Migrate only the protocols that have a published connector (see step 4).
+  Leave every other protocol on its current library, working as it does now,
+  and tell the user it stays there until a connector exists.
+- Keep the dapp's behaviour the same. Map each existing call to its BCH
+  Connect equivalent from the docs. Remove the old wallet code only after the
+  new flow works.
+- Keep `@walletconnect/sign-client` installed when migrating WalletConnect:
+  the connector needs it as a peer dependency. Read the accepted range with
+  `npm view @bchconnect/connector-walletconnect peerDependencies`, and
+  upgrade the installed version if it falls outside it.
+- BCH Connect does not restore sessions made by the old code, so people
+  connect their wallet once more after the update. Tell the user.
+
+Include the migration in step 2's checklist, and wait for approval.
 
 ## 2. Ask only what you could not find out
 
@@ -95,7 +118,9 @@ exist. Do not guess package names or write a connector yourself. If a
 protocol the user wants has no package yet, say so and leave it out.
 
 - WalletConnect: `@bchconnect/connector-walletconnect`, which also needs its
-  peer dependency `@walletconnect/sign-client` at version 2.21.8 or later.
+  peer dependency `@walletconnect/sign-client`. Install a version within the
+  range that `npm view @bchconnect/connector-walletconnect peerDependencies`
+  shows.
 
 Pin exact versions (`--save-exact`, `-E`), because breaking changes can land
 in any release before 1.0.
