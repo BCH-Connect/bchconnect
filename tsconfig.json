@@ -8,6 +8,7 @@
 		{ "path": "./packages/connector-walletconnect/test" },
 		{ "path": "./packages/react" },
 		{ "path": "./packages/react/test" },
+		{ "path": "./packages/react/test/types-registered" },
 		{ "path": "./packages/test-utils" },
 		{ "path": "./packages/test-utils/test" },
 		{ "path": "./packages/ui" },
