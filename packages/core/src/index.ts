@@ -56,6 +56,7 @@ export type {
 	ProtocolOf,
 	Register,
 	RegisteredClient,
+	RegisteredProtocol,
 	RegisteredSession,
 	WalletSelection,
 } from "./types/client.js";
