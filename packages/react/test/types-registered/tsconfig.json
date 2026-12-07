@@ -1,0 +1,20 @@
+{
+	"extends": "../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"composite": true,
+		"noEmit": true,
+		"isolatedDeclarations": false,
+		"jsx": "react-jsx",
+		"paths": {
+			"@bchconnect/core": ["../../../core/src/index.ts"],
+			"@bchconnect/test-utils": ["../../../test-utils/src/index.ts"]
+		}
+	},
+	"include": [
+		".",
+		"../fixtures",
+		"../../src",
+		"../../../core/src",
+		"../../../test-utils/src"
+	]
+}

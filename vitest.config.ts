@@ -42,7 +42,7 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: "unit",
-					include: ["packages/*/test/**/*.test.ts"],
+					include: ["packages/*/test/**/*.test.{ts,tsx}"],
 					typecheck: {
 						enabled: true,
 						build: true,
