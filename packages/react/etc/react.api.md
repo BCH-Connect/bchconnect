@@ -10,13 +10,19 @@ import { ClientLifecycle } from '@bchconnect/core';
 import { ClientSnapshot } from '@bchconnect/core';
 import { ClientState } from '@bchconnect/core';
 import { ClientStatus } from '@bchconnect/core';
+import { ConnectOptions } from '@bchconnect/core';
 import { LifecycleEvents } from '@bchconnect/core';
+import { MethodName } from '@bchconnect/core';
+import { MethodParams } from '@bchconnect/core';
+import { MethodResult } from '@bchconnect/core';
+import { Pairing } from '@bchconnect/core';
 import { ProtocolFor } from '@bchconnect/core';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RegisteredClient } from '@bchconnect/core';
 import { RegisteredProtocol } from '@bchconnect/core';
 import { RegisteredSession } from '@bchconnect/core';
+import { RequestOptions } from '@bchconnect/core';
 import { SessionOf } from '@bchconnect/core';
 
 // @beta
@@ -35,10 +41,59 @@ export function useCapability<S extends RegisteredSession, N extends keyof Capab
 export function useClient(): RegisteredClient;
 
 // @beta
+export function useConnect(options?: {
+    pairing?: false;
+}): UseConnectResult;
+
+// @beta
+export function useConnect(options: {
+    pairing: true;
+}): UseConnectWithPairingResult;
+
+// @beta
+export interface UseConnectResult {
+    abort(): void;
+    connect<K extends RegisteredProtocol["id"] = RegisteredProtocol["id"]>(protocol?: K, options?: Omit<ConnectOptions, "signal">): Promise<SessionOf<Extract<RegisteredProtocol, {
+        id: K;
+    }>> | null>;
+    readonly error: Error | null;
+    readonly pending: boolean;
+}
+
+// @beta
+export interface UseConnectWithPairingResult extends Omit<UseConnectResult, "connect"> {
+    connect<K extends RegisteredProtocol["id"]>(protocol: K, options?: Omit<ConnectOptions, "signal" | "onPairing">): Promise<SessionOf<Extract<RegisteredProtocol, {
+        id: K;
+    }>> | null>;
+    readonly pairing: Pairing | null;
+}
+
+// @beta
+export function useDisconnect(): UseDisconnectResult;
+
+// @beta
+export interface UseDisconnectResult {
+    disconnect(session?: RegisteredSession): Promise<void>;
+    readonly error: Error | null;
+    readonly pending: boolean;
+}
+
+// @beta
 export function useLifecycleEvent<E extends keyof LifecycleEvents<RegisteredProtocol>>(event: E, listener: (payload: LifecycleEvents<RegisteredProtocol>[E]) => void): void;
 
 // @beta
 export function usePendingRequests(): ClientState["pendingRequests"];
+
+// @beta
+export function useRequest<S extends RegisteredSession>(session: S | null): UseRequestResult<S>;
+
+// @beta
+export interface UseRequestResult<S extends RegisteredSession> {
+    abort(): void;
+    readonly error: Error | null;
+    readonly pending: boolean;
+    request<M extends MethodName<ProtocolFor<RegisteredProtocol, S>>>(method: M, params: MethodParams<ProtocolFor<RegisteredProtocol, S>, M>, options?: Omit<RequestOptions, "signal">): Promise<MethodResult<ProtocolFor<RegisteredProtocol, S>, M> | null>;
+}
 
 // @beta
 export function useSession(): RegisteredSession | null;
