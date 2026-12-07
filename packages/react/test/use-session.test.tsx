@@ -48,6 +48,30 @@ describe("useSession", () => {
 		expect(result.current).toBe(first);
 	});
 
+	it("should return null once the current session disconnects", async () => {
+		const { client } = createDemoClient();
+		const { result } = renderHook(() => useSession(), {
+			wrapper: withProvider(client),
+		});
+		const session = await act(() => client.connect("demo"));
+
+		await act(() => client.disconnect(session));
+
+		expect(result.current).toBeNull();
+	});
+
+	it("should return null once the protocol's session disconnects", async () => {
+		const { client } = createDemoClient();
+		const { result } = renderHook(() => useSession("demo"), {
+			wrapper: withProvider(client),
+		});
+		const session = await act(() => client.connect("demo"));
+
+		await act(() => client.disconnect(session));
+
+		expect(result.current).toBeNull();
+	});
+
 	it("should return a protocol's session when another one is current", async () => {
 		const { client } = createDemoClient();
 		const { result } = renderHook(() => useSession("demo"), {

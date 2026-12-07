@@ -37,4 +37,28 @@ describe("useSessions", () => {
 
 		expect(result.current).toBe(sessions);
 	});
+
+	it("should not re-render when another part of the state changes", async () => {
+		const { client } = createDemoClient();
+		let renders = 0;
+		const { result } = renderHook(
+			() => {
+				renders++;
+				return useSessions();
+			},
+			{ wrapper: withProvider(client) },
+		);
+		const session = await act(() => client.connect("demo"));
+		const rendersWhenConnected = renders;
+
+		act(() => {
+			void client.request(session, "sign_message", { message: "hello" });
+		});
+		await waitFor(() =>
+			expect(client.store.getState().pendingRequests.size).toBe(1),
+		);
+
+		expect(renders).toBe(rendersWhenConnected);
+		expect(result.current).toHaveLength(1);
+	});
 });

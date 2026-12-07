@@ -16,4 +16,22 @@ describe("useStatus", () => {
 
 		expect(result.current).toBe("disposed");
 	});
+
+	it("should not re-render when another part of the state changes", async () => {
+		const { client } = createDemoClient();
+		let renders = 0;
+		const { result } = renderHook(
+			() => {
+				renders++;
+				return useStatus();
+			},
+			{ wrapper: withProvider(client) },
+		);
+		await waitFor(() => expect(result.current).toBe("ready"));
+		const rendersWhenReady = renders;
+
+		await act(() => client.connect("demo"));
+
+		expect(renders).toBe(rendersWhenReady);
+	});
 });
