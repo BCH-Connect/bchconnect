@@ -9,7 +9,10 @@ import { describe, expectTypeOf, it } from "vitest";
 import {
 	useCapability,
 	useClient,
+	useConnect,
+	useDisconnect,
 	useLifecycleEvent,
+	useRequest,
 	useSession,
 	useSessions,
 } from "../../src/index.js";
@@ -109,5 +112,53 @@ describe("hooks with a registered client", () => {
 	it("should reject an event the client does not emit", () => {
 		// @ts-expect-error - "session:teleported" is not a lifecycle event.
 		useLifecycleEvent("session:teleported", () => {});
+	});
+
+	it("should type a connected session by the protocol it connects over", () => {
+		const { connect } = useConnect();
+
+		expectTypeOf(
+			connect("demo"),
+		).resolves.toEqualTypeOf<Session<DemoProtocol> | null>();
+		expectTypeOf(connect()).resolves.toEqualTypeOf<DemoSession | null>();
+	});
+
+	it("should reject connecting over a protocol that is not registered", () => {
+		const { connect } = useConnect();
+		// @ts-expect-error - "metamask" is not a registered protocol id.
+		void connect("metamask");
+	});
+
+	it("should require a protocol when the component renders the pairing", () => {
+		const { connect } = useConnect({ pairing: true });
+		// @ts-expect-error - without a protocol the ui would pair, not the component.
+		void connect();
+	});
+
+	it("should type a request like the client's own", () => {
+		const client = useClient();
+		const session = useSession("demo");
+		const { request } = useRequest(session);
+		if (session === null) return;
+
+		expectTypeOf(
+			request("sign_message", { message: "Hello" }),
+		).resolves.toEqualTypeOf<Awaited<
+			ReturnType<typeof client.request<typeof session, "sign_message">>
+		> | null>();
+	});
+
+	it("should reject a method the session's protocol does not have", () => {
+		const { request } = useRequest(useSession("demo"));
+		// @ts-expect-error - "teleport" is not a method of the demo protocol.
+		void request("teleport", undefined);
+	});
+
+	it("should disconnect a session of any registered protocol", () => {
+		const { disconnect } = useDisconnect();
+
+		expectTypeOf(disconnect)
+			.parameter(0)
+			.toEqualTypeOf<DemoSession | undefined>();
 	});
 });
