@@ -49,6 +49,19 @@ describe("hooks with a registered client", () => {
 		expectTypeOf(useSession("demo")).toEqualTypeOf(useClient().session("demo"));
 	});
 
+	it("should type a generic protocol's session interchangeably with the client's own accessor", () => {
+		// TypeScript writes the two unresolved types in different forms, so this checks assignability both ways.
+		function useNarrowed<K extends "demo" | "demo-alt">(protocol: K) {
+			let fromHook = useSession(protocol);
+			let fromClient = useClient().session(protocol);
+			fromHook = fromClient;
+			fromClient = fromHook;
+			return [fromHook, fromClient];
+		}
+
+		expectTypeOf(useNarrowed).toBeFunction();
+	});
+
 	it("should reject a protocol that is not registered", () => {
 		// @ts-expect-error - "metamask" is not a registered protocol id.
 		useSession("metamask");

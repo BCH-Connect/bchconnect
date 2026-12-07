@@ -17,6 +17,7 @@ import { ReactNode } from 'react';
 import { RegisteredClient } from '@bchconnect/core';
 import { RegisteredProtocol } from '@bchconnect/core';
 import { RegisteredSession } from '@bchconnect/core';
+import { SessionOf } from '@bchconnect/core';
 
 // @beta
 export function BchConnectProvider(input: BchConnectProviderProps): ReactElement;
@@ -43,9 +44,9 @@ export function usePendingRequests(): ClientState["pendingRequests"];
 export function useSession(): RegisteredSession | null;
 
 // @beta
-export function useSession<K extends RegisteredSession["protocol"]>(protocol: K): Extract<RegisteredSession, {
-    protocol: K;
-}> | null;
+export function useSession<K extends RegisteredProtocol["id"]>(protocol: K): SessionOf<Extract<RegisteredProtocol, {
+    id: K;
+}>> | null;
 
 // @beta
 export function useSessions(): readonly RegisteredSession[];

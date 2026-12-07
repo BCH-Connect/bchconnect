@@ -77,4 +77,21 @@ describe("useLifecycleEvent", () => {
 
 		expect(listener).not.toHaveBeenCalled();
 	});
+
+	it("should mount without listening when the client is disposed", async () => {
+		const { client } = createDemoClient();
+		await client.dispose();
+		const listener = vi.fn();
+
+		const { result } = renderHook(
+			() => {
+				useLifecycleEvent("session:connected", listener);
+				return "mounted";
+			},
+			{ wrapper: withProvider(client) },
+		);
+
+		expect(result.current).toBe("mounted");
+		expect(listener).not.toHaveBeenCalled();
+	});
 });

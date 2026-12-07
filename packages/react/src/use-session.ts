@@ -1,6 +1,10 @@
-import type { RegisteredSession } from "@bchconnect/core";
-import { useSyncExternalStore } from "react";
-import { useClient } from "./use-client.js";
+import type {
+	RegisteredProtocol,
+	RegisteredSession,
+	Session,
+	SessionOf,
+} from "@bchconnect/core";
+import { useClientState } from "./client-state.js";
 
 /**
  * Returns the current session, or `null` when none is connected, and
@@ -36,16 +40,29 @@ export function useSession(): RegisteredSession | null;
  *
  * @beta
  */
-export function useSession<K extends RegisteredSession["protocol"]>(
+export function useSession<K extends RegisteredProtocol["id"]>(
 	protocol: K,
-): Extract<RegisteredSession, { protocol: K }> | null;
+): SessionOf<Extract<RegisteredProtocol, { id: K }>> | null;
 export function useSession(
-	protocol?: RegisteredSession["protocol"],
+	protocol?: RegisteredProtocol["id"],
 ): RegisteredSession | null {
-	const client = useClient();
-	const getSession = () =>
-		protocol === undefined ? client.current : client.session(protocol);
+	// The same rules as `client.current` and `client.session()`, applied to the
+	// state being rendered, which during hydration is not the client's live one.
+	const session = useClientState(({ sessions, currentSessionId }) => {
+		const current =
+			(currentSessionId !== null && sessions.get(currentSessionId)) || null;
+		if (protocol === undefined || current?.protocol === protocol) {
+			return current;
+		}
 
-	// React throws while rendering on the server unless the third argument is given.
-	return useSyncExternalStore(client.store.subscribe, getSession, getSession);
+		// Insertion order is connection order, so the last match is the newest.
+		let newest: Session | null = null;
+		for (const candidate of sessions.values()) {
+			if (candidate.protocol === protocol) newest = candidate;
+		}
+		return newest;
+	});
+
+	// The store holds sessions of any protocol; `Register` tells the dapp's code which ones they are.
+	return session as RegisteredSession | null;
 }

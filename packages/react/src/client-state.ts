@@ -17,9 +17,12 @@ import { useClientContext } from "./context.js";
  * @internal
  */
 export function useClientState<T>(select: (state: ClientState) => T): T {
-	const { store } = useClientContext();
-	const getSelection = () => select(store.getState());
+	const { client, initialState } = useClientContext();
 
-	// React throws while rendering on the server unless the third argument is given.
-	return useSyncExternalStore(store.subscribe, getSelection, getSelection);
+	return useSyncExternalStore(
+		client.store.subscribe,
+		() => select(client.store.getState()),
+		// Hydration must render what the server did, even after `init()` has moved the client on.
+		() => select(initialState),
+	);
 }

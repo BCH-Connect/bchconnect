@@ -82,4 +82,22 @@ describe("BchConnectProvider", () => {
 
 		expect(client.status).toBe("ready");
 	});
+
+	it("should leave a disposed client alone", async () => {
+		const { client } = createDemoClient();
+		await client.dispose();
+		const rejections: unknown[] = [];
+		const onRejection = (reason: unknown) => rejections.push(reason);
+		process.on("unhandledRejection", onRejection);
+
+		try {
+			render(<BchConnectProvider client={client}>{null}</BchConnectProvider>);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		} finally {
+			process.off("unhandledRejection", onRejection);
+		}
+
+		expect(rejections).toEqual([]);
+		expect(client.status).toBe("disposed");
+	});
 });

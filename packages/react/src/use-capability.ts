@@ -5,7 +5,7 @@ import type {
 	RegisteredProtocol,
 	RegisteredSession,
 } from "@bchconnect/core";
-import { useSyncExternalStore } from "react";
+import { useClientState } from "./client-state.js";
 import { useClient } from "./use-client.js";
 
 /**
@@ -41,18 +41,17 @@ export function useCapability<
 	name: N,
 ): CapabilityFor<ProtocolFor<RegisteredProtocol, S>, N> | null {
 	const client = useClient();
-	const getCapability = () => {
-		if (session === null) return null;
-		// `client.capability()` throws for a session that is gone and for a disposed client.
-		if (!client.sessions.has(session.id)) return null;
-		if (client.status === "disposed") return null;
-		return client.capability(session, name);
-	};
 
-	// React throws while rendering on the server unless the third argument is given.
-	return useSyncExternalStore(
-		client.store.subscribe,
-		getCapability,
-		getCapability,
-	);
+	return useClientState((state) => {
+		if (session === null) return null;
+		// During hydration `state` is what the server rendered, not the client's live state.
+		if (!state.sessions.has(session.id) || state.status === "disposed") {
+			return null;
+		}
+		// `client.capability()` reads the live state, and throws for a session that is gone and for a disposed client.
+		if (!client.sessions.has(session.id) || client.status === "disposed") {
+			return null;
+		}
+		return client.capability(session, name);
+	});
 }

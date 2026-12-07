@@ -4,7 +4,8 @@ import { useClient } from "./use-client.js";
 
 /**
  * Calls a listener each time the client emits a lifecycle event, for as long
- * as the component is mounted.
+ * as the component is mounted. With a disposed client it listens to nothing,
+ * since that client emits nothing more.
  *
  * The listener may be a new function on every render: the latest one is
  * called, and the subscription is kept.
@@ -37,8 +38,9 @@ export function useLifecycleEvent<
 		latestListener.current = listener;
 	});
 
-	useEffect(
-		() => client.on(event, (payload) => latestListener.current(payload)),
-		[client, event],
-	);
+	useEffect(() => {
+		// A disposed client emits nothing more, and its `on()` throws.
+		if (client.status === "disposed") return;
+		return client.on(event, (payload) => latestListener.current(payload));
+	}, [client, event]);
 }

@@ -1,5 +1,5 @@
 import type { ClientLifecycle } from "@bchconnect/core";
-import { type ReactElement, type ReactNode, useEffect } from "react";
+import { type ReactElement, type ReactNode, useEffect, useMemo } from "react";
 import { ClientContext } from "./context.js";
 
 /**
@@ -18,8 +18,9 @@ export interface BchConnectProviderProps {
  * Makes a client available to the hooks below it and starts it.
  *
  * Calls `client.init()` once mounted, so persisted sessions are restored
- * after hydration. It never disposes the client: the code that created it
- * owns it.
+ * after hydration, and hydrates the hooks below with the state the server
+ * rendered. It never disposes the client: the code that created it owns it.
+ * A client that is already disposed is left as it is.
  *
  * @example
  * ```tsx
@@ -44,11 +45,19 @@ export function BchConnectProvider({
 	client,
 	children,
 }: BchConnectProviderProps): ReactElement {
+	// Read while rendering, so before the effect below can start the client.
+	const value = useMemo(
+		() => ({ client, initialState: client.store.getState() }),
+		[client],
+	);
+
 	useEffect(() => {
+		// `init()` rejects for a disposed client, and nothing here could catch it.
+		if (client.status === "disposed") return;
 		void client.init();
 	}, [client]);
 
 	return (
-		<ClientContext.Provider value={client}>{children}</ClientContext.Provider>
+		<ClientContext.Provider value={value}>{children}</ClientContext.Provider>
 	);
 }

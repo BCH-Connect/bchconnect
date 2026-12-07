@@ -5,6 +5,7 @@
 		"noEmit": true,
 		"isolatedDeclarations": false,
 		"jsx": "react-jsx",
+		"types": ["node"],
 		"paths": {
 			"@bchconnect/core": ["../../core/src/index.ts"],
 			"@bchconnect/test-utils": ["../../test-utils/src/index.ts"]

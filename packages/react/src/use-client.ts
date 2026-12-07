@@ -27,5 +27,5 @@ import { useClientContext } from "./context.js";
  */
 export function useClient(): RegisteredClient {
 	// The provider accepts any client; `Register` tells the dapp's code which one it is.
-	return useClientContext() as RegisteredClient;
+	return useClientContext().client as RegisteredClient;
 }
