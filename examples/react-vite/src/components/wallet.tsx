@@ -1,0 +1,116 @@
+import type { WalletConnect } from "@bchconnect/connector-walletconnect";
+import {
+	isBchConnectError,
+	type Session,
+	type WalletIdentity,
+} from "@bchconnect/core";
+import {
+	useConnect,
+	useDisconnect,
+	useSession,
+	useStatus,
+} from "@bchconnect/react";
+import type { ReactNode } from "react";
+import { SignMessage } from "./sign-message";
+
+/**
+ * The wallet, in each state a client-rendered page can show: connected,
+ * restoring the previous visit's session, or not connected.
+ */
+export function Wallet() {
+	const session = useSession("bch-wc2");
+	const status = useStatus();
+
+	if (session !== null) return <ConnectedWallet session={session} />;
+
+	// Nothing says yet whether the visitor connected before. Offering "Connect
+	// wallet" now would flash it for returning visitors.
+	if (status !== "ready") return <RestoringWallet />;
+
+	return <ConnectWallet />;
+}
+
+function ConnectWallet() {
+	const { connect, pending, error } = useConnect();
+	// Closing the modal is the visitor's choice, not a failure to report.
+	const failed = error !== null && !isBchConnectError(error, "ABORTED");
+
+	return (
+		<section className="wallet" aria-label="Wallet">
+			<div className="wallet-empty">
+				<h2>No wallet connected</h2>
+				<p>Pick a wallet in the modal, or scan its code with your phone.</p>
+			</div>
+			<button
+				type="button"
+				className="button"
+				// Not `disabled`, which would lose keyboard focus when the modal closes.
+				// `connect()` ignores clicks while it is pending.
+				aria-disabled={pending}
+				onClick={() => connect()}
+			>
+				{pending ? "Connecting…" : "Connect wallet"}
+			</button>
+			{failed && (
+				<p className="error" role="alert">
+					{error.message}
+				</p>
+			)}
+		</section>
+	);
+}
+
+function ConnectedWallet({ session }: { session: Session<WalletConnect> }) {
+	const { disconnect, pending } = useDisconnect();
+	// A WalletConnect session always carries at least one address.
+	const [address] = session.data.addresses;
+
+	return (
+		<section className="wallet" aria-label="Wallet">
+			<WalletHeader wallet={session.wallet}>
+				<button
+					type="button"
+					className="quiet-button"
+					disabled={pending}
+					onClick={() => disconnect(session)}
+				>
+					Disconnect
+				</button>
+			</WalletHeader>
+			<p className="address arrive">{address}</p>
+			{/* The key starts a new form, without the old signature, if the address changes. */}
+			<SignMessage key={address} session={session} />
+		</section>
+	);
+}
+
+function RestoringWallet() {
+	return (
+		<section className="wallet" aria-label="Wallet" aria-busy="true">
+			<div className="wallet-empty">
+				<h2>Restoring the session…</h2>
+				<p>Checking for a wallet you connected on a previous visit.</p>
+			</div>
+		</section>
+	);
+}
+
+function WalletHeader({
+	wallet,
+	children,
+}: {
+	wallet: WalletIdentity;
+	children?: ReactNode;
+}) {
+	return (
+		<div className="wallet-header">
+			{wallet.icon ? (
+				<img className="wallet-icon" src={wallet.icon} alt="" />
+			) : (
+				<span className="wallet-icon" aria-hidden="true" />
+			)}
+			<h2>{wallet.name ?? "Your wallet"}</h2>
+			{children}
+		</div>
+	);
+}

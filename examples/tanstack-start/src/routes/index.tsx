@@ -21,7 +21,7 @@ function Home() {
 
 			{walletConnectProjectId === "" && (
 				<p className="notice">
-					Add a WalletConnect project id to <code>.env</code> to connect a
+					Add a WalletConnect project id to <code>.env.local</code> to connect a
 					wallet. See the README.
 				</p>
 			)}

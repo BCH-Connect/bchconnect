@@ -42,7 +42,7 @@ export function createBchConnectClient({
 		// The connected wallet is remembered in a cookie, which the server can
 		// read, instead of in localStorage, which it cannot.
 		storage: cookieStorage(cookieHeader),
-		...(initialState && { initialState }),
+		initialState,
 	});
 }
 

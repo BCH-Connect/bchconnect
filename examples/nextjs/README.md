@@ -28,10 +28,13 @@ pnpm --filter @bchconnect/example-nextjs dev
 Open http://localhost:3000. The `build` step compiles the BCH Connect
 packages the example uses, since it runs against this repository's code.
 
+In your own dapp, install `@walletconnect/sign-client` next to the WalletConnect
+connector, as this example does. The connector loads it when it needs it.
+
 ## Read the code
 
-Everything BCH Connect needs lives in `src/bchconnect`, in the order a request
-goes through it:
+The client lives in `src/bchconnect`, and the root layout puts it on every page.
+In the order a request goes through them:
 
 | File                              | Runs on            | What it does                                                                                     |
 | --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------ |
@@ -72,6 +75,6 @@ the wallet is the page, so a fallback would only show a placeholder first. The
 root layout waits for the cookie, and exports `instant = false` to tell Next.js
 that the wait is intended.
 
-The cost is that every page renders per request, and Next.js stops checking the
-whole app for slow pages. If some of your pages never show the wallet, move the
+The cost is that every page renders per request, and Next.js no longer checks
+that each page has a static shell. If some of your pages never show the wallet, move the
 provider and that export to the layout of the routes that do.
