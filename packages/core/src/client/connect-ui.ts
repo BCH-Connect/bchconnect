@@ -52,6 +52,7 @@ export function createConnectRouter(
 		open = true;
 		const signals = combineSignals([options.signal, lifetime.signal]);
 		let ended = false;
+		let attempt: Promise<Session> | undefined;
 		// The UI stays open until its own promise settles, even after the call
 		// has ended, so a second call cannot mount a second UI while it closes.
 		const handled = (async () => {
@@ -67,13 +68,13 @@ export function createConnectRouter(
 				protocol: protocol ?? null,
 				network: runtime.network,
 				signal: signals.signal,
-				async connect(attempt, opts = {}) {
+				async connect(id, opts = {}) {
 					if (ended) {
 						throw new ConfigError(
 							"The connect() the ui was handling has ended",
 						);
 					}
-					if (protocol !== undefined && attempt !== protocol) {
+					if (protocol !== undefined && id !== protocol) {
 						throw new ConfigError(`The ui may only connect over "${protocol}"`);
 					}
 					const signal = combineSignals([opts.signal, signals.signal]);
@@ -83,7 +84,8 @@ export function createConnectRouter(
 						signal: signal.signal,
 					};
 					try {
-						return await sessions.connect(attempt, request);
+						attempt = sessions.connect(id, request);
+						return await attempt;
 					} finally {
 						signal.release();
 					}
@@ -98,6 +100,14 @@ export function createConnectRouter(
 
 		try {
 			return await withTimeout(() => handled, { signal: signals.signal });
+		} catch (error) {
+			// The wallet may have connected before the abort, while the UI closes.
+			if (signals.signal.aborted && attempt !== undefined) {
+				return await attempt.catch(() => {
+					throw error;
+				});
+			}
+			throw error;
 		} finally {
 			ended = true;
 		}

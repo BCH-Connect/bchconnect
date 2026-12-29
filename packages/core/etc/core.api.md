@@ -91,7 +91,7 @@ export interface ClientConfig<Connectors extends readonly Connector[]> {
         userInteraction?: number;
         connect?: number;
     };
-    initialState?: ClientSnapshot;
+    initialState?: ClientSnapshot | undefined;
     logger?: Logger;
     network: Network;
     ssr?: boolean;

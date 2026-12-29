@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { demoSession } from "@bchconnect/test-utils";
 import { act, renderHook } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -83,6 +84,27 @@ describe("useSession", () => {
 
 		expect(client.current?.protocol).toBe("demo-alt");
 		expect(result.current).toBe(demo);
+	});
+
+	it("should return the current one of a protocol's sessions, else the newest", async () => {
+		let count = 0;
+		const { client } = createDemoClient({
+			connect: async () => {
+				count += 1;
+				return demoSession({ id: `demo-${count}` });
+			},
+		});
+		const { result } = renderHook(() => useSession("demo"), {
+			wrapper: withProvider(client),
+		});
+		const oldest = await act(() => client.connect("demo"));
+		const newest = await act(() => client.connect("demo", { mode: "add" }));
+
+		act(() => client.setCurrent(oldest));
+		expect(result.current).toBe(oldest);
+
+		await act(() => client.connect("demo-alt", { mode: "add" }));
+		expect(result.current).toBe(newest);
 	});
 
 	it("should return null for a protocol with no session", async () => {

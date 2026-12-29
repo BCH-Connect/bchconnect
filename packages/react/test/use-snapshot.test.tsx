@@ -32,7 +32,7 @@ function SnapshotSessions() {
 
 describe("useSnapshot", () => {
 	it("should return the snapshot while rendering on the server", () => {
-		const { client } = createDemoClient(snapshot);
+		const { client } = createDemoClient({ initialState: snapshot });
 
 		const html = renderToString(
 			<BchConnectProvider client={client}>
@@ -44,7 +44,7 @@ describe("useSnapshot", () => {
 	});
 
 	it("should return null once the client has restored its sessions", async () => {
-		const { client } = createDemoClient(snapshot);
+		const { client } = createDemoClient({ initialState: snapshot });
 
 		const { result } = renderHook(() => useSnapshot(), {
 			wrapper: withProvider(client),

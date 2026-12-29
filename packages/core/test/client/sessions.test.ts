@@ -574,6 +574,39 @@ describe("connect", () => {
 			await expect(first).resolves.toBe(connected);
 		});
 
+		it("should accept a new call right after the pending one is aborted", async () => {
+			const controller = new AbortController();
+			const session = gate<Session<DemoProtocol>>();
+			let attempts = 0;
+			const { client } = setup([
+				createFakeConnector<DemoProtocol>({
+					protocol: "demo",
+					connect: ({ signal }) => {
+						attempts += 1;
+						if (attempts === 2) return session.promise;
+						return new Promise((_, reject) => {
+							signal?.addEventListener("abort", () => reject(signal.reason));
+						});
+					},
+				}),
+			]);
+			await client.init();
+			const aborted = client.connect("demo", { signal: controller.signal });
+			await settle();
+
+			controller.abort();
+			const second = client.connect("demo");
+
+			await expect(aborted).rejects.toMatchObject({ code: "ABORTED" });
+			// The aborted call's cleanup must not free the protocol for a third one.
+			await expect(client.connect("demo")).rejects.toThrow(
+				configError('connect() is already pending for "demo"'),
+			);
+			const connected = demoSession({ id: "second" });
+			session.open(connected);
+			await expect(second).resolves.toBe(connected);
+		});
+
 		it("should accept a new call once the previous one has settled", async () => {
 			const { client } = setup([
 				createFakeConnector<DemoProtocol>({
@@ -912,6 +945,19 @@ describe("connect", () => {
 			await settled;
 
 			expect(received?.aborted).toBe(true);
+		});
+
+		it("should resolve with the session when the caller aborts because it arrived", async () => {
+			const controller = new AbortController();
+			const { client } = setup([demo()]);
+			await client.init();
+			client.on("session:connected", () => controller.abort());
+
+			const session = await client.connect("demo", {
+				signal: controller.signal,
+			});
+
+			expect(session).toBe(client.current);
 		});
 
 		it("should reject ABORTED when the caller aborts", async () => {
