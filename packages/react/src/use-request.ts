@@ -1,29 +1,33 @@
-import {
-	type MethodName,
-	type MethodParams,
-	type MethodResult,
-	type ProtocolFor,
-	type RegisteredProtocol,
-	type RegisteredSession,
-	type RequestOptions,
-	SessionMissingError,
+import type {
+	MethodName,
+	MethodParams,
+	MethodResult,
+	ProtocolFor,
+	RegisteredProtocol,
+	RegisteredSession,
+	RequestOptions,
 } from "@bchconnect/core";
 import { useCallback } from "react";
 import { useAbortableCall } from "./abortable-call.js";
 import { useClient } from "./use-client.js";
 
 /**
- * What {@link useRequest} returns for a session `S`.
+ * What {@link useRequest} returns.
  *
  * @beta
  */
-export interface UseRequestResult<S extends RegisteredSession> {
+export interface UseRequestResult {
 	/**
-	 * Sends a method of the session's protocol to the wallet. Resolves with the
+	 * Sends a method of the session's protocol to its wallet. Resolves with the
 	 * wallet's result, or `null` when the request fails, is aborted, or another
 	 * request from this hook is still pending.
 	 */
-	request<M extends MethodName<ProtocolFor<RegisteredProtocol, S>>>(
+	request<
+		S extends RegisteredSession,
+		M extends MethodName<ProtocolFor<RegisteredProtocol, S>>,
+	>(
+		this: void,
+		session: S,
 		method: M,
 		params: MethodParams<ProtocolFor<RegisteredProtocol, S>, M>,
 		options?: Omit<RequestOptions, "signal">,
@@ -33,28 +37,28 @@ export interface UseRequestResult<S extends RegisteredSession> {
 	/** Why the latest request failed; `null` while it is pending or once it succeeds. */
 	readonly error: Error | null;
 	/** Ends the pending request. It resolves `null` and sets no error. */
-	abort(): void;
+	abort(this: void): void;
 }
 
 /**
- * Sends requests over a session, one at a time, and tracks the pending one
- * for rendering.
+ * Sends requests to wallets, one at a time, and tracks the pending one for
+ * rendering.
  *
  * `request()` never rejects: it resolves `null` on failure and keeps the
- * reason in `error`, such as `REJECTED` when the user declines in the wallet.
- * Without a session it resolves `null` with `SESSION_MISSING`. While a request
- * is pending, another `request()` starts nothing and resolves `null`.
+ * reason in `error`, such as `REJECTED` when the user declines in the wallet,
+ * or `SESSION_MISSING` when the session has ended. While a request is pending,
+ * another `request()` starts nothing and resolves `null`.
  *
  * @example
  * ```tsx
- * function SignButton() {
- * 	const { request, pending, error } = useRequest(useSession("bch-wc2"));
+ * function SignButton({ session }: { session: Session<WalletConnect> }) {
+ * 	const { request, pending, error } = useRequest();
  *
  * 	return (
  * 		<>
  * 			<button
  * 				disabled={pending}
- * 				onClick={() => request("bch_signMessage", { message: "Hello" })}
+ * 				onClick={() => request(session, "bch_signMessage", { message: "Hello" })}
  * 			>
  * 				Sign
  * 			</button>
@@ -66,29 +70,21 @@ export interface UseRequestResult<S extends RegisteredSession> {
  *
  * @beta
  */
-export function useRequest<S extends RegisteredSession>(
-	session: S | null,
-): UseRequestResult<S> {
+export function useRequest(): UseRequestResult {
 	const client = useClient();
 	const { run, abort, pending, error } = useAbortableCall();
 
-	const request = useCallback(
-		<M extends MethodName<ProtocolFor<RegisteredProtocol, S>>>(
-			method: M,
-			params: MethodParams<ProtocolFor<RegisteredProtocol, S>, M>,
-			options?: Omit<RequestOptions, "signal">,
-		) =>
-			run(async (signal) => {
-				if (session === null) {
-					throw new SessionMissingError("useRequest() was given no session");
-				}
-				// The same types as the client's, which TypeScript cannot match through its generic signature.
-				return client.request(session, method as never, params as never, {
-					...options,
-					signal,
-				}) as Promise<MethodResult<ProtocolFor<RegisteredProtocol, S>, M>>;
-			}),
-		[client, run, session],
+	const request: UseRequestResult["request"] = useCallback(
+		(session, method, params, options) =>
+			run(
+				(signal) =>
+					// The same types as the client's, which TypeScript cannot match through its generic signature.
+					client.request(session, method as never, params as never, {
+						...options,
+						signal,
+					}) as Promise<never>,
+			),
+		[client, run],
 	);
 
 	return { request, pending, error, abort };

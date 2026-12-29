@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { type ConnectUi, isBchConnectError } from "@bchconnect/core";
 import { demoSession } from "@bchconnect/test-utils";
-import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { useConnect } from "../src/index.js";
+import { act, render, renderHook } from "@testing-library/react";
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useConnect, useSession } from "../src/index.js";
 import { createDemoClient, withProvider } from "./fixtures/client.js";
 
 /** A connect the test finishes when it likes. */
@@ -152,6 +154,32 @@ describe("useConnect", () => {
 		expect(result.current.error).toBeNull();
 	});
 
+	it("should keep the next call pending when the aborted one resolves with its session", async () => {
+		let calls = 0;
+		const { client } = createDemoClient({
+			connect: () => {
+				calls += 1;
+				return calls === 1
+					? Promise.resolve(demoSession({ id: "first" }))
+					: new Promise(() => {});
+			},
+		});
+		const { result } = renderHook(() => useConnect(), {
+			wrapper: withProvider(client),
+		});
+		client.on("session:connected", () => {
+			result.current.abort();
+			void result.current.connect("demo");
+		});
+
+		const first = await act(() => result.current.connect("demo"));
+
+		expect(first).toBe(client.current);
+		expect(first).not.toBeNull();
+		expect(calls).toBe(2);
+		expect(result.current.pending).toBe(true);
+	});
+
 	it("should leave the call to the configured ui", async () => {
 		const ui: ConnectUi = {
 			connect: vi.fn((context) => context.connect("demo")),
@@ -165,6 +193,48 @@ describe("useConnect", () => {
 
 		expect(ui.connect).toHaveBeenCalledOnce();
 		expect(session).toBe(client.session("demo"));
+	});
+
+	it("should wrap a rejection that is not an error", async () => {
+		const { client } = createDemoClient({
+			ui: { connect: () => Promise.reject("closed") },
+		});
+		const { result } = renderHook(() => useConnect(), {
+			wrapper: withProvider(client),
+		});
+
+		await act(() => result.current.connect());
+
+		expect(result.current.error).toBeInstanceOf(Error);
+		expect(result.current.error?.message).toBe("closed");
+	});
+
+	it("should pass the options on to the client", async () => {
+		const { client } = createDemoClient();
+		const { result } = renderHook(() => useConnect(), {
+			wrapper: withProvider(client),
+		});
+		await act(() => result.current.connect("demo"));
+
+		await act(() => result.current.connect("demo-alt", { mode: "add" }));
+
+		expect(client.sessions.size).toBe(2);
+	});
+
+	it("should connect from an effect on mount", async () => {
+		const { client } = createDemoClient();
+		const { result } = renderHook(
+			() => {
+				const { connect, error } = useConnect();
+				useEffect(() => void connect("demo"), [connect]);
+				return error;
+			},
+			{ wrapper: withProvider(client) },
+		);
+
+		await vi.waitFor(() => expect(client.current).not.toBeNull());
+
+		expect(result.current).toBeNull();
 	});
 
 	it("should keep the error a ui rejects with", async () => {
@@ -303,6 +373,66 @@ describe("useConnect", () => {
 			unmount();
 
 			expect(await connecting).toBeNull();
+		});
+
+		it("should pair again when the component is replaced by a new one", async () => {
+			const { client } = createDemoClient({ connect: "hang", pairing });
+			function Pairing() {
+				const { connect, pairing, error } = useConnect({ pairing: true });
+				useEffect(() => void connect("demo"), [connect]);
+				return <p>{error?.message ?? pairing?.kind}</p>;
+			}
+			const Wrapper = withProvider(client);
+			const page = (key: number) => (
+				<Wrapper>
+					<Pairing key={key} />
+				</Wrapper>
+			);
+			const { container, rerender } = render(page(1));
+			await vi.waitFor(() => expect(container.textContent).toBe("uri"));
+
+			await act(async () => rerender(page(2)));
+
+			expect(container.textContent).toBe("uri");
+		});
+
+		describe("when React renders on its own schedule", () => {
+			// `act()` delays rendering until the call has settled, which hides this race.
+			afterEach(() => vi.unstubAllGlobals());
+
+			it("should resolve with the session whose arrival unmounts the component", async () => {
+				vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+				const held = heldConnect();
+				const { client } = createDemoClient({ connect: held.connect, pairing });
+				let connecting = Promise.resolve<unknown>(undefined);
+				function Pairing() {
+					const { connect, pairing } = useConnect({ pairing: true });
+					const [started, setStarted] = useState(false);
+					useEffect(() => {
+						if (started) connecting = connect("demo");
+						setStarted(true);
+					}, [connect, started]);
+					return <p>{pairing?.kind}</p>;
+				}
+				function Page() {
+					return useSession() === null ? <Pairing /> : <p>connected</p>;
+				}
+				const Wrapper = withProvider(client);
+				const container = document.createElement("div");
+				const root = createRoot(container);
+				root.render(
+					<Wrapper>
+						<Page />
+					</Wrapper>,
+				);
+				await vi.waitFor(() => expect(container.textContent).toBe("uri"));
+
+				held.finish();
+
+				await vi.waitFor(() => expect(container.textContent).toBe("connected"));
+				expect(await connecting).toBe(client.current);
+				root.unmount();
+			});
 		});
 	});
 });

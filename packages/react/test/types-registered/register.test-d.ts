@@ -69,6 +69,7 @@ describe("hooks with a registered client", () => {
 		// @ts-expect-error - "metamask" is not a registered protocol id.
 		useSession("metamask");
 	});
+
 	it("should type a capability by the session's protocol", () => {
 		const demo = useSession("demo");
 		const alt = useSession("demo-alt");
@@ -138,20 +139,31 @@ describe("hooks with a registered client", () => {
 	it("should type a request like the client's own", () => {
 		const client = useClient();
 		const session = useSession("demo");
-		const { request } = useRequest(session);
+		const { request } = useRequest();
 		if (session === null) return;
 
 		expectTypeOf(
-			request("sign_message", { message: "Hello" }),
+			request(session, "sign_message", { message: "Hello" }),
 		).resolves.toEqualTypeOf<Awaited<
 			ReturnType<typeof client.request<typeof session, "sign_message">>
 		> | null>();
 	});
 
 	it("should reject a method the session's protocol does not have", () => {
-		const { request } = useRequest(useSession("demo"));
+		const { request } = useRequest();
+		const session = useSession("demo");
+		if (session === null) return;
+
 		// @ts-expect-error - "teleport" is not a method of the demo protocol.
-		void request("teleport", undefined);
+		void request(session, "teleport", undefined);
+	});
+
+	it("should type a request by the protocol a session is narrowed to", () => {
+		const { request } = useRequest();
+		const session = useSession();
+		if (session?.protocol !== "demo") return;
+
+		void request(session, "sign_message", { message: "Hello" });
 	});
 
 	it("should disconnect a session of any registered protocol", () => {
