@@ -299,6 +299,40 @@ describe("connect through a ui", () => {
 		);
 	});
 
+	it("should resolve with the session when the caller aborts while the ui closes", async () => {
+		const controller = new AbortController();
+		const ui: ConnectUi = {
+			async connect(context) {
+				await context.connect("demo", {
+					signal: new AbortController().signal,
+					onPairing() {},
+				});
+				return new Promise(() => {});
+			},
+		};
+		const { client } = await setup(ui);
+
+		const call = client.connect(undefined, { signal: controller.signal });
+		await settle();
+		controller.abort();
+
+		await expect(call).resolves.toBe(client.current);
+		expect(client.current).not.toBeNull();
+	});
+
+	it("should resolve with the session the ui connected when the caller aborts because it arrived", async () => {
+		const controller = new AbortController();
+		const { ui } = scriptedUi();
+		const { client } = await setup(ui);
+		client.on("session:connected", () => controller.abort());
+
+		const session = await client.connect(undefined, {
+			signal: controller.signal,
+		});
+
+		expect(session).toBe(client.current);
+	});
+
 	it("should reject ABORTED without opening the ui for an already aborted signal", async () => {
 		const { ui, contexts } = scriptedUi();
 		const { client } = await setup(ui);

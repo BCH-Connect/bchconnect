@@ -52,8 +52,8 @@ export function useConnect(options: {
 
 // @beta
 export interface UseConnectResult {
-    abort(): void;
-    connect<K extends RegisteredProtocol["id"] = RegisteredProtocol["id"]>(protocol?: K, options?: Omit<ConnectOptions, "signal">): Promise<SessionOf<Extract<RegisteredProtocol, {
+    abort(this: void): void;
+    connect<K extends RegisteredProtocol["id"] = RegisteredProtocol["id"]>(this: void, protocol?: K, options?: Omit<ConnectOptions, "signal">): Promise<SessionOf<Extract<RegisteredProtocol, {
         id: K;
     }>> | null>;
     readonly error: Error | null;
@@ -62,7 +62,7 @@ export interface UseConnectResult {
 
 // @beta
 export interface UseConnectWithPairingResult extends Omit<UseConnectResult, "connect"> {
-    connect<K extends RegisteredProtocol["id"]>(protocol: K, options?: Omit<ConnectOptions, "signal" | "onPairing">): Promise<SessionOf<Extract<RegisteredProtocol, {
+    connect<K extends RegisteredProtocol["id"]>(this: void, protocol: K, options?: Omit<ConnectOptions, "signal" | "onPairing">): Promise<SessionOf<Extract<RegisteredProtocol, {
         id: K;
     }>> | null>;
     readonly pairing: Pairing | null;
@@ -73,7 +73,7 @@ export function useDisconnect(): UseDisconnectResult;
 
 // @beta
 export interface UseDisconnectResult {
-    disconnect(session?: RegisteredSession): Promise<void>;
+    disconnect(this: void, session?: RegisteredSession): Promise<void>;
     readonly error: Error | null;
     readonly pending: boolean;
 }
@@ -85,14 +85,14 @@ export function useLifecycleEvent<E extends keyof LifecycleEvents<RegisteredProt
 export function usePendingRequests(): ClientState["pendingRequests"];
 
 // @beta
-export function useRequest<S extends RegisteredSession>(session: S | null): UseRequestResult<S>;
+export function useRequest(): UseRequestResult;
 
 // @beta
-export interface UseRequestResult<S extends RegisteredSession> {
-    abort(): void;
+export interface UseRequestResult {
+    abort(this: void): void;
     readonly error: Error | null;
     readonly pending: boolean;
-    request<M extends MethodName<ProtocolFor<RegisteredProtocol, S>>>(method: M, params: MethodParams<ProtocolFor<RegisteredProtocol, S>, M>, options?: Omit<RequestOptions, "signal">): Promise<MethodResult<ProtocolFor<RegisteredProtocol, S>, M> | null>;
+    request<S extends RegisteredSession, M extends MethodName<ProtocolFor<RegisteredProtocol, S>>>(this: void, session: S, method: M, params: MethodParams<ProtocolFor<RegisteredProtocol, S>, M>, options?: Omit<RequestOptions, "signal">): Promise<MethodResult<ProtocolFor<RegisteredProtocol, S>, M> | null>;
 }
 
 // @beta

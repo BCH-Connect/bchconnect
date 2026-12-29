@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { isBchConnectError } from "@bchconnect/core";
+import { demoSession } from "@bchconnect/test-utils";
 import { act, renderHook } from "@testing-library/react";
+import { useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { useDisconnect } from "../src/index.js";
 import { createDemoClient, withProvider } from "./fixtures/client.js";
@@ -70,6 +72,25 @@ describe("useDisconnect", () => {
 		expect(result.current.pending).toBe(false);
 	});
 
+	it("should end the restored session from an effect on mount", async () => {
+		const { client } = createDemoClient({
+			restore: [demoSession({ id: "s1" })],
+		});
+		const { result } = renderHook(
+			() => {
+				const { disconnect, error } = useDisconnect();
+				useEffect(() => void disconnect(), [disconnect]);
+				return error;
+			},
+			{ wrapper: withProvider(client) },
+		);
+
+		await act(() => client.init());
+
+		expect(result.current).toBeNull();
+		expect(client.sessions.size).toBe(0);
+	});
+
 	it("should resolve and keep the error when the call fails", async () => {
 		const { client } = createDemoClient();
 		const { result } = renderHook(() => useDisconnect(), {
@@ -94,10 +115,16 @@ describe("useDisconnect", () => {
 			new Error("The relay is unreachable"),
 		);
 		await act(() => result.current.disconnect());
+		expect(result.current.error?.message).toBe("The relay is unreachable");
+		let disconnecting = Promise.resolve();
 
-		await act(() => result.current.disconnect());
-
+		act(() => {
+			disconnecting = result.current.disconnect();
+		});
+		expect(result.current.pending).toBe(true);
 		expect(result.current.error).toBeNull();
+
+		await act(() => disconnecting);
 		expect(client.sessions.size).toBe(0);
 	});
 });

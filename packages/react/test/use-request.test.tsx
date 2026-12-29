@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { isBchConnectError } from "@bchconnect/core";
+import { isBchConnectError, type RegisteredSession } from "@bchconnect/core";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useRequest, useSession } from "../src/index.js";
+import { useConnect, useRequest } from "../src/index.js";
 import {
 	createDemoClient,
 	type DemoClientOptions,
@@ -11,26 +11,28 @@ import {
 
 const addresses = { addresses: ["bchtest:qq-demo"] };
 
-/** Renders `useRequest` over the current session, once the demo wallet is connected. */
+/** Renders `useRequest`, once the demo wallet is connected. */
 async function renderConnected(methods?: DemoClientOptions["methods"]) {
 	const demo = createDemoClient(methods && { methods });
-	const rendered = renderHook(() => useRequest(useSession()), {
+	const rendered = renderHook(() => useRequest(), {
 		wrapper: withProvider(demo.client),
 	});
-	await act(() => demo.client.connect("demo"));
+	const session: RegisteredSession = await act(() =>
+		demo.client.connect("demo"),
+	);
 
-	return { ...demo, ...rendered };
+	return { ...demo, ...rendered, session };
 }
 
 describe("useRequest", () => {
 	it("should resolve with the wallet's result", async () => {
-		const { result } = await renderConnected({
+		const { result, session } = await renderConnected({
 			// biome-ignore lint/style/useNamingConvention: the protocol's method name.
 			get_addresses: async () => addresses,
 		});
 
 		const reply = await act(() =>
-			result.current.request("get_addresses", undefined),
+			result.current.request(session, "get_addresses", undefined),
 		);
 
 		expect(reply).toEqual(addresses);
@@ -39,21 +41,25 @@ describe("useRequest", () => {
 	});
 
 	it("should report the request as pending while the wallet answers", async () => {
-		const { result } = await renderConnected();
+		const { result, session } = await renderConnected();
 
 		act(() => {
-			void result.current.request("sign_message", { message: "Hello" });
+			void result.current.request(session, "sign_message", {
+				message: "Hello",
+			});
 		});
 
 		expect(result.current.pending).toBe(true);
 	});
 
 	it("should resolve null and keep the error when the wallet declines", async () => {
-		// biome-ignore lint/style/useNamingConvention: the protocol's method name.
-		const { result } = await renderConnected({ get_addresses: "reject" });
+		const { result, session } = await renderConnected({
+			// biome-ignore lint/style/useNamingConvention: the protocol's method name.
+			get_addresses: "reject",
+		});
 
 		const reply = await act(() =>
-			result.current.request("get_addresses", undefined),
+			result.current.request(session, "get_addresses", undefined),
 		);
 
 		expect(reply).toBeNull();
@@ -61,13 +67,15 @@ describe("useRequest", () => {
 	});
 
 	it("should ignore a second call while one is pending", async () => {
-		const { result, connector } = await renderConnected();
+		const { result, session, connector } = await renderConnected();
 		act(() => {
-			void result.current.request("sign_message", { message: "Hello" });
+			void result.current.request(session, "sign_message", {
+				message: "Hello",
+			});
 		});
 
 		const second = await act(() =>
-			result.current.request("get_addresses", undefined),
+			result.current.request(session, "get_addresses", undefined),
 		);
 
 		expect(second).toBeNull();
@@ -76,24 +84,30 @@ describe("useRequest", () => {
 	});
 
 	it("should end the pending request on abort without reporting an error", async () => {
-		const { result, connector } = await renderConnected();
+		const { result, session, connector } = await renderConnected();
 		let signing = Promise.resolve<unknown>(undefined);
-		act(() => {
-			signing = result.current.request("sign_message", { message: "Hello" });
+		await act(async () => {
+			signing = result.current.request(session, "sign_message", {
+				message: "Hello",
+			});
 		});
+		const signal = connector.pending[0]?.signal;
+		expect(signal?.aborted).toBe(false);
 
 		act(() => result.current.abort());
 
 		expect(await act(() => signing)).toBeNull();
-		expect(connector.pending).toHaveLength(0);
+		expect(signal?.aborted).toBe(true);
 		expect(result.current.pending).toBe(false);
 		expect(result.current.error).toBeNull();
 	});
 
 	it("should keep a request running when the component unmounts", async () => {
-		const { result, connector, unmount } = await renderConnected();
+		const { result, session, connector, unmount } = await renderConnected();
 		await act(async () => {
-			void result.current.request("sign_message", { message: "Hello" });
+			void result.current.request(session, "sign_message", {
+				message: "Hello",
+			});
 		});
 
 		unmount();
@@ -101,14 +115,64 @@ describe("useRequest", () => {
 		expect(connector.pending[0]?.signal?.aborted).toBe(false);
 	});
 
-	it("should resolve null with a missing-session error without a session", async () => {
-		const { client } = createDemoClient();
-		const { result } = renderHook(() => useRequest(useSession()), {
-			wrapper: withProvider(client),
+	it("should pass the options on to the client", async () => {
+		const { result, session } = await renderConnected();
+
+		await act(() =>
+			result.current.request(
+				session,
+				"sign_message",
+				{ message: "Hello" },
+				{ timeoutMs: 1 },
+			),
+		);
+
+		expect(isBchConnectError(result.current.error, "TIMEOUT")).toBe(true);
+	});
+
+	it("should send a request over a session the same handler just connected", async () => {
+		const { client } = createDemoClient({
+			// biome-ignore lint/style/useNamingConvention: the protocol's method name.
+			methods: { get_addresses: async () => addresses },
+		});
+		const { result } = renderHook(
+			() => ({ ...useConnect(), request: useRequest().request }),
+			{ wrapper: withProvider(client) },
+		);
+		const { connect, request } = result.current;
+
+		const reply = await act(async () => {
+			const session = (await connect("demo")) as RegisteredSession | null;
+			return session && request(session, "get_addresses", undefined);
 		});
 
+		expect(reply).toEqual(addresses);
+	});
+
+	it("should keep the same request function when the session changes", async () => {
+		const { result, connector, session, rerender } = await renderConnected();
+		const { request } = result.current;
+
+		act(() =>
+			connector.emit("session:changed", {
+				session: {
+					...session,
+					status: { ...session.status, transport: "reconnecting" },
+				},
+				previous: session,
+			}),
+		);
+		rerender();
+
+		expect(result.current.request).toBe(request);
+	});
+
+	it("should resolve null with a missing-session error once the session has ended", async () => {
+		const { result, client, session } = await renderConnected();
+		await act(() => client.disconnect());
+
 		const reply = await act(() =>
-			result.current.request("get_addresses", undefined),
+			result.current.request(session, "get_addresses", undefined),
 		);
 
 		expect(reply).toBeNull();

@@ -6,7 +6,8 @@ import { useClientContext } from "./context.js";
  * registered client.
  *
  * Use it to call the client directly, for example `client.request()` or a
- * helper such as `signMessage(client, session, …)`.
+ * helper such as `signMessage(client, session, …)`. These reject when
+ * they fail, so handle the error.
  *
  * @throws ConfigError when no provider is above the calling component.
  *

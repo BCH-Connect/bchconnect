@@ -1,6 +1,6 @@
 import type { RegisteredSession } from "@bchconnect/core";
 import { useCallback, useState } from "react";
-import { toError } from "./abortable-call.js";
+import { providerEffect, toError } from "./abortable-call.js";
 import { useClient } from "./use-client.js";
 
 /**
@@ -10,7 +10,7 @@ import { useClient } from "./use-client.js";
  */
 export interface UseDisconnectResult {
 	/** Ends a session, the current one when omitted. Resolves once it has ended or failed. */
-	disconnect(session?: RegisteredSession): Promise<void>;
+	disconnect(this: void, session?: RegisteredSession): Promise<void>;
 	/** Whether any call is pending. */
 	readonly pending: boolean;
 	/** Why the most recent failed call failed; cleared when a call starts. */
@@ -20,8 +20,11 @@ export interface UseDisconnectResult {
 /**
  * Disconnects wallets and tracks the calls for rendering.
  *
- * `disconnect()` never rejects: a failure is kept in `error`. Every call runs,
- * also while another is pending, so several sessions can be ended at once.
+ * `disconnect()` never rejects. The session ends in the dapp even when the
+ * wallet cannot be told: that failure is a `client:error` event, which
+ * {@link useLifecycleEvent} listens to. `error` holds a call the client itself
+ * refused, such as one made after it was disposed. Every call runs, also while
+ * another is pending, so several sessions can be ended at once.
  *
  * @example
  * ```tsx
@@ -48,6 +51,7 @@ export function useDisconnect(): UseDisconnectResult {
 			setRunning((count) => count + 1);
 			setError(null);
 			try {
+				await providerEffect();
 				await client.disconnect(session);
 			} catch (failure) {
 				setError(toError(failure));

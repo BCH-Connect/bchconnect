@@ -24,6 +24,8 @@ export interface DemoClientOptions {
 	/** How the demo connector's `connect()` behaves, and the pairing it hands out. */
 	connect?: FakeConnectorScript<DemoProtocol>["connect"];
 	pairing?: FakeConnectorScript<DemoProtocol>["pairing"];
+	/** The sessions the demo connector restores. */
+	restore?: FakeConnectorScript<DemoProtocol>["restore"];
 	/** The demo connector's methods. `sign_message` hangs by default. */
 	methods?: FakeConnectorScript<DemoProtocol>["methods"];
 }
@@ -33,6 +35,7 @@ export function createDemoClient({
 	ui,
 	connect,
 	pairing,
+	restore,
 	// biome-ignore lint/style/useNamingConvention: the protocol's method name.
 	methods = { sign_message: "hang" },
 }: DemoClientOptions = {}) {
@@ -41,6 +44,7 @@ export function createDemoClient({
 		session: demoSession({ id: "s1" }),
 		...(connect && { connect }),
 		...(pairing && { pairing }),
+		...(restore && { restore }),
 		methods,
 		metadata: demoMetadata,
 		capabilities: ["message-signing"],

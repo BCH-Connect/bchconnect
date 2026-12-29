@@ -71,7 +71,7 @@ function Wallet() {
 	const session = useSession("bch-wc2");
 	const { connect, pending } = useConnect();
 	const { disconnect } = useDisconnect();
-	const { request, error } = useRequest(session);
+	const { request, error } = useRequest();
 
 	if (session === null) {
 		return (
@@ -84,7 +84,9 @@ function Wallet() {
 	return (
 		<>
 			<p>{session.data.addresses[0]}</p>
-			<button onClick={() => request("bch_signMessage", { message: "Hello" })}>
+			<button
+				onClick={() => request(session, "bch_signMessage", { message: "Hello" })}
+			>
 				Sign a message
 			</button>
 			<button onClick={() => disconnect(session)}>Disconnect</button>
@@ -100,7 +102,7 @@ function Wallet() {
 | ------------------------------ | ------------------------------------------------------------------------ |
 | `useClient()`                  | The client.                                                              |
 | `useStatus()`                  | The client's status: `idle`, `restoring`, `ready` or `disposed`.         |
-| `useSession()`                 | The current session, or `null`.                                          |
+| `useSession()`                 | The current session, or `null` when no session is current.               |
 | `useSession(protocol)`         | That protocol's session, typed for it, or `null`.                        |
 | `useSessions()`                | Every session, in connection order.                                      |
 | `useSnapshot()`                | The sessions the server rendered, until `init()` restores the real ones. |
@@ -109,14 +111,36 @@ function Wallet() {
 | `useLifecycleEvent(event, fn)` | Nothing. Calls `fn` on each event while the component is mounted.        |
 | `useConnect()`                 | `{ connect, pending, error, abort }`.                                    |
 | `useDisconnect()`              | `{ disconnect, pending, error }`.                                        |
-| `useRequest(session)`          | `{ request, pending, error, abort }`.                                    |
+| `useRequest()`                 | `{ request, pending, error, abort }`.                                    |
 
 Each hook re-renders its component only when its own value changes.
 
-`connect()`, `disconnect()` and `request()` never reject. A failure resolves
-`null` (or nothing, for `disconnect()`) and is kept in `error`, so they are safe
-to call straight from an event handler. While a `connect()` or `request()` is
-pending, another call from the same hook starts nothing and resolves `null`.
+`connect()`, `disconnect()` and `request()` never reject, so they are safe to
+call straight from an event handler. `connect()` and `request()` resolve `null`
+on failure and keep the reason in `error`. While one is pending, another call
+from the same hook starts nothing and resolves `null`.
+
+A handler can use the session it just connected, for example to sign the
+visitor in:
+
+```tsx
+const { connect } = useConnect();
+const { request } = useRequest();
+
+async function signIn() {
+	const session = await connect("bch-wc2");
+	if (session === null) return;
+	await request(session, "bch_signMessage", { message: "Sign in" });
+}
+```
+
+`disconnect()` ends the session in your dapp even when the wallet cannot be
+told. That failure is an event, while `error` holds a call the client itself
+refused, such as one made after it was disposed:
+
+```tsx
+useLifecycleEvent("client:error", ({ error }) => console.error(error));
+```
 
 When the user closes the modal, `error` holds an `ABORTED` error. Tell a cancel
 from a failure with `isBchConnectError` from `@bchconnect/core`:
@@ -145,7 +169,8 @@ function PairingQr() {
 
 The hooks render on the server, and the provider starts the client only after
 hydration. To render the connected state on the first paint, keep the client's
-state in a cookie and seed a client per request with it:
+state in a cookie and seed a client per request with it. The client then comes
+from a function, so register that function's return type:
 
 ```tsx
 import {
@@ -164,16 +189,42 @@ function makeClient(cookieHeader?: string, initialState?: ClientSnapshot) {
 	});
 }
 
+declare module "@bchconnect/core" {
+	interface Register {
+		client: ReturnType<typeof makeClient>;
+	}
+}
+
 // On the server, per request: read the snapshot from the request's cookies.
 const initialState = cookieToInitialState(makeClient(cookieHeader), cookieHeader);
 
 // In a client component: one client per mount, seeded with that snapshot.
-function Providers(props: { initialState?: ClientSnapshot; children: ReactNode }) {
-	const { initialState, children } = props;
+function Providers({
+	initialState,
+	children,
+}: {
+	initialState: ClientSnapshot | undefined;
+	children: ReactNode;
+}) {
 	const [client] = useState(() => makeClient(undefined, initialState));
 	return <BchConnectProvider client={client}>{children}</BchConnectProvider>;
 }
 ```
+
+Mount one provider per client, at the root of your app. With React Server
+Components, keep `makeClient` in a file without `"use client"`, since the server
+calls it too, and `Providers` in a file with it.
+
+## Examples
+
+Complete dapps that connect a wallet and sign a message:
+
+- [React and Vite](https://github.com/BCH-Connect/bchconnect/tree/main/examples/react-vite),
+  rendered in the browser.
+- [Next.js](https://github.com/BCH-Connect/bchconnect/tree/main/examples/nextjs)
+  and
+  [TanStack Start](https://github.com/BCH-Connect/bchconnect/tree/main/examples/tanstack-start),
+  which render the connected wallet on the server.
 
 ## Testing
 

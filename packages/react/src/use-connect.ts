@@ -20,6 +20,7 @@ export interface UseConnectResult {
 	 * is aborted, or another call from this hook is still pending.
 	 */
 	connect<K extends RegisteredProtocol["id"] = RegisteredProtocol["id"]>(
+		this: void,
 		protocol?: K,
 		options?: Omit<ConnectOptions, "signal">,
 	): Promise<SessionOf<Extract<RegisteredProtocol, { id: K }>> | null>;
@@ -27,8 +28,11 @@ export interface UseConnectResult {
 	readonly pending: boolean;
 	/** Why the latest call failed; `null` while it is pending or once it succeeds. */
 	readonly error: Error | null;
-	/** Ends the pending call. It resolves `null` and sets no error. */
-	abort(): void;
+	/**
+	 * Ends the pending call without setting an error. It resolves `null`, or the
+	 * session when the wallet had already connected.
+	 */
+	abort(this: void): void;
 }
 
 /**
@@ -43,6 +47,7 @@ export interface UseConnectWithPairingResult
 	 * the configured `ui`. Resolves like {@link UseConnectResult.connect}.
 	 */
 	connect<K extends RegisteredProtocol["id"]>(
+		this: void,
 		protocol: K,
 		options?: Omit<ConnectOptions, "signal" | "onPairing">,
 	): Promise<SessionOf<Extract<RegisteredProtocol, { id: K }>> | null>;
@@ -58,7 +63,7 @@ export interface UseConnectWithPairingResult
  * failure and keeps the reason in `error`, such as `ABORTED` when the user
  * closes the modal. While a call is pending, another `connect()` starts
  * nothing and resolves `null`. The `ui` handles retries and protocol switches
- * itself.
+ * itself, and takes a new call only once it has closed.
  *
  * @example
  * ```tsx

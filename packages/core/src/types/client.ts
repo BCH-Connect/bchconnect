@@ -406,7 +406,7 @@ export interface ClientConfig<Connectors extends readonly Connector[]> {
 	/** Defers restoration to an explicit `init()` and accepts `initialState`. */
 	ssr?: boolean;
 	/** Snapshot that seeds the state under `ssr`. */
-	initialState?: ClientSnapshot;
+	initialState?: ClientSnapshot | undefined;
 	/** Logger threaded through the client and connectors. */
 	logger?: Logger;
 	/** Connection UI that handles `connect()` calls rendering no pairing of their own. */

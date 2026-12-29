@@ -39,6 +39,25 @@ export function toError(error: unknown): Error {
 }
 
 /**
+ * Resolves once the provider's effect has started the client.
+ *
+ * React runs a component's effects before those of the provider above it, so a
+ * call made in an effect on mount would otherwise reach the client too early.
+ *
+ * @example
+ * ```ts
+ * await providerEffect();
+ * await client.disconnect();
+ * ```
+ *
+ * @internal
+ */
+export function providerEffect(): Promise<void> {
+	// Effects of one commit run in the same tick.
+	return Promise.resolve();
+}
+
+/**
  * Runs one abortable call at a time and tracks it for rendering.
  *
  * `run()` resolves with the call's result, or `null` when it fails, with the
@@ -56,11 +75,7 @@ export function toError(error: unknown): Error {
 export function useAbortableCall(): AbortableCall {
 	const [state, setState] = useState<CallState>(idle);
 	// The pending call, read synchronously so a second call in the same tick sees it.
-	const running = useRef<{
-		controller: AbortController;
-		settled: Promise<unknown>;
-	} | null>(null);
-	const lastAborted = useRef<Promise<unknown>>(Promise.resolve());
+	const running = useRef<AbortController | null>(null);
 
 	const run = useCallback(
 		async <T>(
@@ -68,26 +83,21 @@ export function useAbortableCall(): AbortableCall {
 		): Promise<T | null> => {
 			if (running.current !== null) return null;
 			const controller = new AbortController();
-			const previous = lastAborted.current;
-			const call = (async () => {
-				// The client refuses a second attempt over a protocol until the aborted one has settled.
-				await previous;
-				controller.signal.throwIfAborted();
-				return start(controller.signal);
-			})();
-			running.current = { controller, settled: call.catch(() => {}) };
+			running.current = controller;
 			setState({ signal: controller.signal, error: null });
 
 			try {
-				const result = await call;
-				if (running.current?.controller === controller) {
+				await providerEffect();
+				controller.signal.throwIfAborted();
+				const result = await start(controller.signal);
+				if (running.current === controller) {
 					running.current = null;
 					setState(idle);
 				}
 				return result;
 			} catch (error) {
 				// After `abort()` the call is no longer the hook's: its error is not reported.
-				if (running.current?.controller === controller) {
+				if (running.current === controller) {
 					running.current = null;
 					setState({ signal: null, error: toError(error) });
 				}
@@ -98,11 +108,10 @@ export function useAbortableCall(): AbortableCall {
 	);
 
 	const abort = useCallback(() => {
-		const call = running.current;
-		if (call === null) return;
+		const controller = running.current;
+		if (controller === null) return;
 		running.current = null;
-		lastAborted.current = call.settled;
-		call.controller.abort();
+		controller.abort();
 		setState(idle);
 	}, []);
 
