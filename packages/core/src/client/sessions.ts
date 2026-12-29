@@ -274,7 +274,8 @@ export function createSessions(
 			if (connector === undefined) {
 				throw new ConfigError(`Unknown protocol: ${protocol}`);
 			}
-			if (pending.has(protocol)) {
+			// An aborted call no longer holds its protocol, even before it settles.
+			if (pending.get(protocol)?.signal.aborted === false) {
 				throw new ConfigError(`connect() is already pending for "${protocol}"`);
 			}
 			if (options.timeoutMs !== undefined && !isTimeoutMs(options.timeoutMs)) {
@@ -311,8 +312,13 @@ export function createSessions(
 						timeoutMessage: `connect() timed out for "${protocol}"`,
 					},
 				);
+			} catch (error) {
+				// The wallet is connected: an abort that follows, such as closing the
+				// pairing once the session arrives, must not hide that.
+				if (call.adopted !== undefined) return call.adopted;
+				throw error;
 			} finally {
-				pending.delete(protocol);
+				if (pending.get(protocol) === call) pending.delete(protocol);
 				signals.release();
 			}
 		},
