@@ -7,8 +7,11 @@ import type {
 import { useClientState } from "./client-state.js";
 
 /**
- * Returns the current session, or `null` when none is connected, and
+ * Returns the current session, or `null` when no session is current, and
  * re-renders when it changes.
+ *
+ * With several sessions connected, ending the current one leaves none current
+ * while the others stay connected: {@link useSessions} lists them all.
  *
  * @example
  * ```tsx

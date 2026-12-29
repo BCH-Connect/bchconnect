@@ -14,7 +14,12 @@ import { useClient } from "./use-client.js";
  *
  * Unlike `client.capability()` it never throws: it also returns `null` for a
  * `null` session, for a session that is no longer connected, and once the
- * client is disposed.
+ * client is disposed. The interface's own methods do reject, for example with
+ * `REJECTED` when the user declines.
+ *
+ * The interface is replaced whenever its session changes, which includes the
+ * connection to the wallet dropping and returning. An effect that should run
+ * once per session depends on `session?.id` instead.
  *
  * @example
  * ```tsx
@@ -23,11 +28,15 @@ import { useClient } from "./use-client.js";
  * 	const signing = useCapability(session, "message-signing");
  *
  * 	if (signing === null) return null;
- * 	return (
- * 		<button onClick={() => signing.signMessage({ message: "Hello" })}>
- * 			Sign
- * 		</button>
- * 	);
+ *
+ * 	const sign = async () => {
+ * 		try {
+ * 			await signing.signMessage({ message: "Hello" });
+ * 		} catch (error) {
+ * 			if (!isBchConnectError(error, "REJECTED")) throw error;
+ * 		}
+ * 	};
+ * 	return <button onClick={sign}>Sign</button>;
  * }
  * ```
  *
