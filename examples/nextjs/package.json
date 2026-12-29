@@ -1,0 +1,29 @@
+{
+	"name": "@bchconnect/example-nextjs",
+	"version": "0.0.0",
+	"private": true,
+	"description": "A Next.js dapp that renders the connected wallet on the server.",
+	"type": "module",
+	"scripts": {
+		"dev": "next dev",
+		"build": "next build",
+		"start": "next start",
+		"typecheck": "next typegen && tsc --noEmit"
+	},
+	"dependencies": {
+		"@bchconnect/connector-walletconnect": "workspace:*",
+		"@bchconnect/core": "workspace:*",
+		"@bchconnect/react": "workspace:*",
+		"@bchconnect/ui": "workspace:*",
+		"@walletconnect/sign-client": "2.26.0",
+		"next": "16.5.3",
+		"react": "19.3.0",
+		"react-dom": "19.3.0"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.1",
+		"@types/react": "19.3.0",
+		"@types/react-dom": "19.3.0",
+		"typescript": "7.0.2"
+	}
+}

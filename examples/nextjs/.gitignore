@@ -1,0 +1,5 @@
+.env*
+.next
+next-env.d.ts
+# `next dev` writes this one.
+AGENTS.md

@@ -1,0 +1,282 @@
+/* Most colours come from @bchconnect/ui's default palette (green accent, sage neutral), so the page and the modal match. */
+:root {
+	color-scheme: light dark;
+
+	--background: light-dark(#fcfdfc, #101211);
+	--surface: light-dark(#f7f9f8, #171918);
+	--inset: light-dark(#eff2f0, #1f2321);
+	--line: light-dark(#dbe1de, #303733);
+	--control-line: light-dark(#84908a, #66736c);
+	--text: light-dark(#2a2f2d, #e4eae7);
+	--text-muted: light-dark(#616c67, #b9c6bf);
+	--accent: #08c18e;
+	--accent-hover: light-dark(#00b280, #2ed09c);
+	--accent-text: light-dark(#007e55, #45dfaa);
+	--accent-foreground: light-dark(#003923, #05150e);
+	--accent-soft: light-dark(#dafaeb, #002c1b);
+	--focus: light-dark(#009e72, #007b53);
+	--danger: light-dark(#c4314b, #ff8a9b);
+
+	--shadow:
+		0 1px 2px light-dark(#2a2f2d0a, #10121140),
+		0 16px 48px light-dark(#2a2f2d14, #10121166);
+	--radius-panel: 24px;
+	--radius-control: 14px;
+	--radius-inset: 10px;
+	--ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+
+	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background: var(--background);
+	color: var(--text);
+	font: 400 1rem / 1.55 var(--font-sans);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+	margin: 0;
+}
+
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 2rem;
+	width: min(100% - 2.5rem, 34rem);
+	margin-inline: auto;
+	padding-block: clamp(3rem, 12vh, 7rem) 4rem;
+}
+
+.intro {
+	display: grid;
+	gap: 0.75rem;
+}
+
+.intro h1 {
+	font-size: clamp(1.875rem, 1.4rem + 2vw, 2.5rem);
+	font-weight: 650;
+	line-height: 1.1;
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+
+.intro p {
+	color: var(--text-muted);
+	font-size: 1.0625rem;
+	text-wrap: pretty;
+}
+
+.notice {
+	padding: 0.875rem 1rem;
+	border-radius: var(--radius-control);
+	background: var(--accent-soft);
+	color: var(--accent-text);
+	font-size: 0.9375rem;
+}
+
+code {
+	font-family: var(--font-mono);
+	font-size: 0.9em;
+}
+
+/* The wallet card is a sibling of the modal's card: same surface, radius and shadow. */
+.wallet {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.25rem;
+	padding: 1.5rem;
+	border-radius: var(--radius-panel);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+}
+
+.wallet h2 {
+	font-size: 1.125rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+.wallet-empty {
+	display: grid;
+	gap: 0.25rem;
+}
+
+.wallet-empty p {
+	color: var(--text-muted);
+}
+
+.wallet-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.wallet-header h2 {
+	flex: 1 1 6rem;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.wallet-icon {
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: var(--radius-inset);
+	background: var(--inset);
+	object-fit: cover;
+}
+
+.address {
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius-inset);
+	background: var(--inset);
+	font-family: var(--font-mono);
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+
+.address.placeholder {
+	color: var(--text-muted);
+	font-family: var(--font-sans);
+}
+
+.sign {
+	display: grid;
+	gap: 0.625rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--line);
+}
+
+.sign label {
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.sign textarea {
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--control-line);
+	border-radius: var(--radius-inset);
+	background: var(--background);
+	color: inherit;
+	font: inherit;
+	resize: vertical;
+}
+
+.sign-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.signature {
+	display: grid;
+	gap: 0.25rem;
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius-inset);
+	background: var(--accent-soft);
+	color: var(--accent-text);
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+}
+
+.signature span {
+	font-family: var(--font-sans);
+	font-weight: 600;
+}
+
+.button {
+	justify-self: start;
+	padding: 0.6875rem 1.25rem;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: var(--accent);
+	color: var(--accent-foreground);
+	font: 600 0.9375rem / 1.2 var(--font-sans);
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-settle);
+}
+
+.button:hover:not([aria-disabled="true"]) {
+	background: var(--accent-hover);
+}
+
+.quiet-button {
+	padding: 0.375rem 0.625rem;
+	border: 0;
+	border-radius: var(--radius-inset);
+	background: none;
+	color: var(--text-muted);
+	font: 500 0.875rem / 1.2 var(--font-sans);
+	cursor: pointer;
+}
+
+.quiet-button:hover:not(:disabled) {
+	background: var(--inset);
+	color: var(--text);
+}
+
+.button[aria-disabled="true"],
+.quiet-button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.error {
+	color: var(--danger);
+	font-size: 0.9375rem;
+}
+
+.client-status {
+	color: var(--text-muted);
+	font-size: 0.875rem;
+}
+
+.client-status::before {
+	content: "";
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-right: 0.5rem;
+	border-radius: 50%;
+	background: var(--line);
+}
+
+.client-status[data-status="ready"]::before {
+	background: var(--accent);
+}
+
+/* The one motion on the page: data the browser just received settles in. */
+.arrive {
+	animation: arrive 320ms var(--ease-settle);
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.arrive {
+		animation: none;
+	}
+}
