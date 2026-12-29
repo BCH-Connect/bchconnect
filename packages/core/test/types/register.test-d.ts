@@ -3,6 +3,7 @@ import type {
 	Client,
 	ProtocolDefinition,
 	RegisteredClient,
+	RegisteredProtocol,
 	RegisteredSession,
 	Session,
 } from "../../src/index.js";
@@ -17,6 +18,10 @@ describe("register without augmentation", () => {
 		expectTypeOf<RegisteredSession>().toEqualTypeOf<
 			Session<ProtocolDefinition>
 		>();
+	});
+
+	it("should fall back to any protocol", () => {
+		expectTypeOf<RegisteredProtocol>().toEqualTypeOf<ProtocolDefinition>();
 	});
 
 	it("should type session data as unknown", () => {

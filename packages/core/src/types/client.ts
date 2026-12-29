@@ -447,6 +447,15 @@ export type RegisteredClient = Register extends { client: infer C }
 	: Client<ProtocolDefinition>;
 
 /**
+ * The union of the registered client's protocols, or `ProtocolDefinition`
+ * when {@link Register} is not augmented.
+ *
+ * @public
+ */
+export type RegisteredProtocol =
+	RegisteredClient extends Client<infer P> ? P : ProtocolDefinition;
+
+/**
  * A session of any registered protocol.
  *
  * @public

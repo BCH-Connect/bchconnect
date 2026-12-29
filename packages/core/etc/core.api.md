@@ -395,6 +395,9 @@ export type RegisteredClient = Register extends {
 } ? C : Client<ProtocolDefinition>;
 
 // @public
+export type RegisteredProtocol = RegisteredClient extends Client<infer P> ? P : ProtocolDefinition;
+
+// @public
 export type RegisteredSession = RegisteredClient extends Client<infer P> ? SessionOf<P> : Session<ProtocolDefinition>;
 
 // @public
